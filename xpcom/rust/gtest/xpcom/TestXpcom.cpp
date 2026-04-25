@@ -64,3 +64,10 @@ TEST(RustXpcom, DynamicCastVoid)
             static_cast<void*>(observerSupports.get()));
 #endif
 }
+
+extern "C" bool Rust_TestCEnumBindings();
+
+TEST(RustXpcom, CEnumBindings)
+{
+  EXPECT_TRUE(Rust_TestCEnumBindings());
+}

@@ -5,6 +5,7 @@
 #
 # Unit tests for xpidl.py
 
+import io
 import json
 import os
 import sys
@@ -18,7 +19,7 @@ import unittest
 
 import mozunit
 
-from xpidl import header, typescript, xpidl
+from xpidl import header, rust, typescript, xpidl
 
 
 class TestParser(unittest.TestCase):
@@ -293,6 +294,57 @@ class TestTypescript(unittest.TestCase):
         result = json.dumps(mods, indent=2, sort_keys=True) + "\n"
         expected = open(os.path.join(self.fixtures, "xpctest.d.json")).read()
         self.assertEqual(result, expected, "types data json does not match")
+
+
+class TestRust(unittest.TestCase):
+    """Basic smoke tests for Rust XPIDL generation."""
+
+    dir = os.path.dirname(__file__)
+    src = os.path.join(dir, "..", "..", "..")
+    tests_dir = os.path.join(src, "js/xpconnect/tests/idl")
+    inc_dirs = [os.path.join(src, "xpcom/base")]
+
+    def setUp(self):
+        self.parser = xpidl.IDLParser()
+
+    def test_cenums_generate_typed_wrappers(self):
+        path = os.path.join(self.tests_dir, "xpctest_cenums.idl")
+        with open(path, encoding="utf-8") as fd:
+            idl = self.parser.parse(fd.read(), path)
+        idl.resolve(self.inc_dirs, self.parser, {})
+
+        output = io.StringIO()
+        rust.print_rust_bindings(
+            idl, output, "js/xpconnect/tests/idl/xpctest_cenums.idl"
+        )
+        generated = output.getvalue()
+
+        self.assertIn("#[repr(transparent)]", generated)
+        self.assertIn(
+            "pub struct nsIXPCTestCEnums_testFlagsExplicit(u8);",
+            generated,
+        )
+        self.assertIn(
+            "pub const fn bits(self) -> u8",
+            generated,
+        )
+        self.assertIn(
+            "pub const shouldBe12Explicit: nsIXPCTestCEnums_testFlagsExplicit = "
+            "nsIXPCTestCEnums_testFlagsExplicit::from_bits(12);",
+            generated,
+        )
+        self.assertIn(
+            'pub TestCEnumInput: unsafe extern "system" fn (this: *const '
+            "nsIXPCTestCEnums, abc: nsIXPCTestCEnums_testFlagsExplicit) -> "
+            "::nserror::nsresult,",
+            generated,
+        )
+        self.assertIn(
+            'pub TestCEnumOutput: unsafe extern "system" fn (this: *const '
+            "nsIXPCTestCEnums, _retval: *mut nsIXPCTestCEnums_testFlagsExplicit) -> "
+            "::nserror::nsresult,",
+            generated,
+        )
 
 
 if __name__ == "__main__":

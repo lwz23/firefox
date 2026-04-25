@@ -52,8 +52,8 @@ use xpcom::{
     getter_addrefs,
     interfaces::{
         nsIKeyValueDatabaseCallback, nsIKeyValueEnumeratorCallback, nsIKeyValueImporter,
-        nsIKeyValuePair, nsIKeyValueService, nsIKeyValueVariantCallback, nsIKeyValueVoidCallback,
-        nsISerialEventTarget, nsIVariant,
+        nsIKeyValuePair, nsIKeyValueService, nsIKeyValueService_RecoveryStrategy,
+        nsIKeyValueVariantCallback, nsIKeyValueVoidCallback, nsISerialEventTarget, nsIVariant,
     },
     nsIID, xpcom, xpcom_method, RefPtr,
 };
@@ -145,7 +145,7 @@ impl KeyValueService {
             callback: *const nsIKeyValueDatabaseCallback,
             path: *const nsAString,
             name: *const nsACString,
-            strategy: u8
+            strategy: nsIKeyValueService_RecoveryStrategy
         )
     );
 
@@ -154,7 +154,7 @@ impl KeyValueService {
         callback: &nsIKeyValueDatabaseCallback,
         path: &nsAString,
         name: &nsACString,
-        xpidl_strategy: u8,
+        xpidl_strategy: nsIKeyValueService_RecoveryStrategy,
     ) -> Result<(), nsresult> {
         let strategy = match xpidl_strategy {
             nsIKeyValueService::ERROR => RecoveryStrategy::Error,

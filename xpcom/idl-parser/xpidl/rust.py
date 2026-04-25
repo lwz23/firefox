@@ -518,6 +518,69 @@ impl {name} {{
 
 """
 
+cenum_wrapper_tmpl = """\
+{docs}
+#[repr(transparent)]
+#[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
+pub struct {name}({storage_ty});
+
+impl {name} {{
+    #[inline]
+    pub const fn bits(self) -> {storage_ty} {{
+        self.0
+    }}
+
+    #[inline]
+    pub const fn from_bits(bits: {storage_ty}) -> Self {{
+        Self(bits)
+    }}
+}}
+
+impl From<{name}> for {storage_ty} {{
+    #[inline]
+    fn from(value: {name}) -> Self {{
+        value.bits()
+    }}
+}}
+
+impl ::std::ops::BitOr for {name} {{
+    type Output = Self;
+
+    #[inline]
+    fn bitor(self, rhs: Self) -> Self {{
+        Self::from_bits(self.bits() | rhs.bits())
+    }}
+}}
+
+impl ::std::ops::BitAnd for {name} {{
+    type Output = Self;
+
+    #[inline]
+    fn bitand(self, rhs: Self) -> Self {{
+        Self::from_bits(self.bits() & rhs.bits())
+    }}
+}}
+
+impl ::std::ops::BitXor for {name} {{
+    type Output = Self;
+
+    #[inline]
+    fn bitxor(self, rhs: Self) -> Self {{
+        Self::from_bits(self.bits() ^ rhs.bits())
+    }}
+}}
+
+impl ::std::ops::Not for {name} {{
+    type Output = Self;
+
+    #[inline]
+    fn not(self) -> Self {{
+        Self::from_bits(!self.bits())
+    }}
+}}
+
+"""
+
 vtable_entry_tmpl = """\
 /* {idl} */
 {entry},
@@ -535,6 +598,20 @@ method_wrapper_tmpl = """\
 /// `{idl}`
 {wrapper}
 """
+
+
+def cenumAsWrapper(c):
+    return cenum_wrapper_tmpl.format(
+        docs=doccomments(c.doccomments),
+        name=c.name,
+        storage_ty=c.rustStorageType(),
+    )
+
+
+def rustConstValueExpr(ty, value):
+    if isinstance(ty, xpidl.CEnum):
+        return f"{ty.name}::from_bits({value})"
+    return value
 
 
 uuid_decoder = re.compile(
@@ -577,6 +654,13 @@ def write_interface(iface, fd):
                 base=iface.base,
             )
         )
+
+    cenums = []
+    for member in iface.members:
+        if type(member) is xpidl.CEnum:
+            cenums.append(cenumAsWrapper(member))
+    if cenums:
+        fd.write("\n".join(cenums))
 
     entries = []
     for member in iface.members:
@@ -622,7 +706,7 @@ def write_interface(iface, fd):
                     docs=doccomments(member.doccomments),
                     type=member.realtype.rustType("in"),
                     name=member.name,
-                    val=member.getValue(),
+                    val=rustConstValueExpr(member.realtype, member.getValue()),
                 )
             )
         if type(member) is xpidl.CEnum:
@@ -632,7 +716,7 @@ def write_interface(iface, fd):
                         docs="",
                         type=member.rustType("in"),
                         name=var.name,
-                        val=var.getValue(),
+                        val=rustConstValueExpr(member, var.getValue()),
                     )
                 )
 

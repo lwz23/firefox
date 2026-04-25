@@ -237,9 +237,9 @@ impl DatabaseName {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[repr(u8)]
 pub enum ConflictPolicy {
-    Error = nsIKeyValueImporter::ERROR_ON_CONFLICT,
-    Ignore = nsIKeyValueImporter::IGNORE_ON_CONFLICT,
-    Replace = nsIKeyValueImporter::REPLACE_ON_CONFLICT,
+    Error = nsIKeyValueImporter::ERROR_ON_CONFLICT.bits(),
+    Ignore = nsIKeyValueImporter::IGNORE_ON_CONFLICT.bits(),
+    Replace = nsIKeyValueImporter::REPLACE_ON_CONFLICT.bits(),
 }
 
 impl TryFrom<u8> for ConflictPolicy {
@@ -261,8 +261,8 @@ impl TryFrom<u8> for ConflictPolicy {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[repr(u8)]
 pub enum CleanupPolicy {
-    Keep = nsIKeyValueImporter::KEEP_AFTER_IMPORT,
-    Delete = nsIKeyValueImporter::DELETE_AFTER_IMPORT,
+    Keep = nsIKeyValueImporter::KEEP_AFTER_IMPORT.bits(),
+    Delete = nsIKeyValueImporter::DELETE_AFTER_IMPORT.bits(),
 }
 
 impl TryFrom<u8> for CleanupPolicy {

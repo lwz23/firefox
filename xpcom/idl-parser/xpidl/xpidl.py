@@ -1192,9 +1192,14 @@ class CEnum:
         suffix = "*" if "out" in calltype else ""
         return f"{self.iface.name}::{self.basename} {suffix}"
 
+    def rustStorageType(self):
+        return f"u{self.width}"
+
     def rustType(self, calltype):
+        if calltype == "element":
+            return self.name
         prefix = "*mut " if "out" in calltype else ""
-        return f"{prefix}u{self.width}"
+        return f"{prefix}{self.name}"
 
     def tsType(self):
         return f"{self.iface.name}.{self.basename}"

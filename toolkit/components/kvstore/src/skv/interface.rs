@@ -24,7 +24,8 @@ use xpcom::{
     interfaces::{
         nsIAsyncShutdownClient, nsIAsyncShutdownService, nsIKeyValueDatabaseCallback,
         nsIKeyValueDatabaseImportOptions, nsIKeyValueEnumeratorCallback,
-        nsIKeyValueImportSourceSpec, nsIKeyValueImporter, nsIKeyValuePair,
+        nsIKeyValueImportSourceSpec, nsIKeyValueImporter, nsIKeyValueImporter_CleanupPolicy,
+        nsIKeyValueImporter_ConflictPolicy, nsIKeyValuePair, nsIKeyValueService_RecoveryStrategy,
         nsIKeyValueVariantCallback, nsIKeyValueVoidCallback, nsIPropertyBag, nsIVariant,
     },
     xpcom, xpcom_method, RefPtr,
@@ -163,7 +164,7 @@ impl KeyValueService {
             callback: *const nsIKeyValueDatabaseCallback,
             path: *const nsAString,
             name: *const nsACString,
-            strategy: u8
+            strategy: nsIKeyValueService_RecoveryStrategy
         )
     );
     fn get_or_create_with_options(
@@ -171,7 +172,7 @@ impl KeyValueService {
         _callback: &nsIKeyValueDatabaseCallback,
         _path: &nsAString,
         _name: &nsACString,
-        _strategy: u8,
+        _strategy: nsIKeyValueService_RecoveryStrategy,
     ) -> Result<(), nsresult> {
         Err(nserror::NS_ERROR_NOT_IMPLEMENTED)
     }
@@ -1033,28 +1034,30 @@ impl KeyValueDatabaseImportOptions {
 
     xpcom_method!(
         set_conflict_policy => SetConflictPolicy(
-            policy: u8
+            policy: nsIKeyValueImporter_ConflictPolicy
         ) -> *const nsIKeyValueDatabaseImportOptions
     );
     fn set_conflict_policy(
         &self,
-        policy: u8,
+        policy: nsIKeyValueImporter_ConflictPolicy,
     ) -> Result<RefPtr<nsIKeyValueDatabaseImportOptions>, nsresult> {
-        let policy = ConflictPolicy::try_from(policy).map_err(|_| nserror::NS_ERROR_INVALID_ARG)?;
+        let policy =
+            ConflictPolicy::try_from(policy.bits()).map_err(|_| nserror::NS_ERROR_INVALID_ARG)?;
         self.conflict_policy.store(policy);
         Ok(RefPtr::new(self.coerce()))
     }
 
     xpcom_method!(
         set_cleanup_policy => SetCleanupPolicy(
-            policy: u8
+            policy: nsIKeyValueImporter_CleanupPolicy
         ) -> *const nsIKeyValueDatabaseImportOptions
     );
     fn set_cleanup_policy(
         &self,
-        policy: u8,
+        policy: nsIKeyValueImporter_CleanupPolicy,
     ) -> Result<RefPtr<nsIKeyValueDatabaseImportOptions>, nsresult> {
-        let policy = CleanupPolicy::try_from(policy).map_err(|_| nserror::NS_ERROR_INVALID_ARG)?;
+        let policy =
+            CleanupPolicy::try_from(policy.bits()).map_err(|_| nserror::NS_ERROR_INVALID_ARG)?;
         self.cleanup_policy.store(policy);
         Ok(RefPtr::new(self.coerce()))
     }

@@ -138,9 +138,9 @@ impl<'s> Store<'s> {
                  GROUP BY keyword
                  HAVING COUNT(DISTINCT urlId) > 1
                )
-             )",
-            mozISyncedBookmarksMerger::VALIDITY_REUPLOAD,
-            mozISyncedBookmarksMerger::VALIDITY_VALID,
+            )",
+            mozISyncedBookmarksMerger::VALIDITY_REUPLOAD.bits(),
+            mozISyncedBookmarksMerger::VALIDITY_VALID.bits(),
         ))?;
         Ok(())
     }
@@ -175,11 +175,13 @@ impl<'s> Store<'s> {
 
         let typ: i64 = step.get_by_name("type")?;
         let kind = match u16::try_from(typ) {
-            Ok(nsINavBookmarksService::TYPE_BOOKMARK) => match url.as_ref() {
-                Some(u) if u.scheme() == "place" => Kind::Query,
-                _ => Kind::Bookmark,
-            },
-            Ok(nsINavBookmarksService::TYPE_FOLDER) => {
+            Ok(kind) if kind == nsINavBookmarksService::TYPE_BOOKMARK.bits() => {
+                match url.as_ref() {
+                    Some(u) if u.scheme() == "place" => Kind::Query,
+                    _ => Kind::Bookmark,
+                }
+            }
+            Ok(kind) if kind == nsINavBookmarksService::TYPE_FOLDER.bits() => {
                 let is_livemark: i64 = step.get_by_name("isLivemark")?;
                 if is_livemark == 1 {
                     Kind::Livemark
@@ -187,7 +189,7 @@ impl<'s> Store<'s> {
                     Kind::Folder
                 }
             }
-            Ok(nsINavBookmarksService::TYPE_SEPARATOR) => Kind::Separator,
+            Ok(kind) if kind == nsINavBookmarksService::TYPE_SEPARATOR.bits() => Kind::Separator,
             _ => return Err(Error::UnknownItemType(typ)),
         };
 
@@ -206,7 +208,7 @@ impl<'s> Store<'s> {
         } else {
             let sync_status: i64 = step.get_by_name("syncStatus")?;
             match u16::try_from(sync_status) {
-                Ok(nsINavBookmarksService::SYNC_STATUS_NORMAL) => None,
+                Ok(status) if status == nsINavBookmarksService::SYNC_STATUS_NORMAL => None,
                 _ => match kind {
                     Kind::Bookmark | Kind::Query => {
                         let raw_title: nsString = step.get_by_name("title")?;
@@ -539,8 +541,8 @@ fn update_local_items_in_places<'t>(
                                   h.url = u.url), u.guid)
              FROM items v
              JOIN urls u ON u.id = v.urlId
-             WHERE v.guid IN ({})",
-            mozISyncedBookmarksMerger::KIND_QUERY,
+            WHERE v.guid IN ({})",
+            mozISyncedBookmarksMerger::KIND_QUERY.bits(),
             repeat_sql_vars(chunk.len()),
         ))?;
         for (index, op) in chunk.iter().enumerate() {
@@ -592,13 +594,13 @@ fn update_local_items_in_places<'t>(
                 let op = &chunk[index];
                 write!(f, "(?, ?, ?, {})", op.level)
             }),
-            mozISyncedBookmarksMerger::KIND_BOOKMARK,
-            mozISyncedBookmarksMerger::KIND_QUERY,
-            nsINavBookmarksService::TYPE_BOOKMARK,
-            mozISyncedBookmarksMerger::KIND_FOLDER,
-            mozISyncedBookmarksMerger::KIND_LIVEMARK,
-            nsINavBookmarksService::TYPE_FOLDER,
-            nsINavBookmarksService::TYPE_SEPARATOR,
+            mozISyncedBookmarksMerger::KIND_BOOKMARK.bits(),
+            mozISyncedBookmarksMerger::KIND_QUERY.bits(),
+            nsINavBookmarksService::TYPE_BOOKMARK.bits(),
+            mozISyncedBookmarksMerger::KIND_FOLDER.bits(),
+            mozISyncedBookmarksMerger::KIND_LIVEMARK.bits(),
+            nsINavBookmarksService::TYPE_FOLDER.bits(),
+            nsINavBookmarksService::TYPE_SEPARATOR.bits(),
         ))?;
         for (index, op) in chunk.iter().enumerate() {
             controller.err_if_aborted()?;
@@ -1222,11 +1224,11 @@ trait Column<T> {
 impl Column<i64> for Kind {
     fn from_column(raw: i64) -> Result<Kind> {
         Ok(match u8::try_from(raw) {
-            Ok(mozISyncedBookmarksMerger::KIND_BOOKMARK) => Kind::Bookmark,
-            Ok(mozISyncedBookmarksMerger::KIND_QUERY) => Kind::Query,
-            Ok(mozISyncedBookmarksMerger::KIND_FOLDER) => Kind::Folder,
-            Ok(mozISyncedBookmarksMerger::KIND_LIVEMARK) => Kind::Livemark,
-            Ok(mozISyncedBookmarksMerger::KIND_SEPARATOR) => Kind::Separator,
+            Ok(kind) if kind == mozISyncedBookmarksMerger::KIND_BOOKMARK.bits() => Kind::Bookmark,
+            Ok(kind) if kind == mozISyncedBookmarksMerger::KIND_QUERY.bits() => Kind::Query,
+            Ok(kind) if kind == mozISyncedBookmarksMerger::KIND_FOLDER.bits() => Kind::Folder,
+            Ok(kind) if kind == mozISyncedBookmarksMerger::KIND_LIVEMARK.bits() => Kind::Livemark,
+            Ok(kind) if kind == mozISyncedBookmarksMerger::KIND_SEPARATOR.bits() => Kind::Separator,
             _ => return Err(Error::UnknownItemKind(raw)),
         })
     }
@@ -1235,9 +1237,15 @@ impl Column<i64> for Kind {
 impl Column<i64> for Validity {
     fn from_column(raw: i64) -> Result<Validity> {
         Ok(match u8::try_from(raw) {
-            Ok(mozISyncedBookmarksMerger::VALIDITY_VALID) => Validity::Valid,
-            Ok(mozISyncedBookmarksMerger::VALIDITY_REUPLOAD) => Validity::Reupload,
-            Ok(mozISyncedBookmarksMerger::VALIDITY_REPLACE) => Validity::Replace,
+            Ok(validity) if validity == mozISyncedBookmarksMerger::VALIDITY_VALID.bits() => {
+                Validity::Valid
+            }
+            Ok(validity) if validity == mozISyncedBookmarksMerger::VALIDITY_REUPLOAD.bits() => {
+                Validity::Reupload
+            }
+            Ok(validity) if validity == mozISyncedBookmarksMerger::VALIDITY_REPLACE.bits() => {
+                Validity::Replace
+            }
             _ => return Err(Error::UnknownItemValidity(raw).into()),
         })
     }

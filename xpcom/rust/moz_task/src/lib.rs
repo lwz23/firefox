@@ -27,7 +27,10 @@ use nsstring::{nsACString, nsCString};
 use std::{ffi::CStr, marker::PhantomData, mem, ptr};
 use xpcom::{
     getter_addrefs,
-    interfaces::{nsIEventTarget, nsIRunnable, nsISerialEventTarget, nsISupports, nsIThread},
+    interfaces::{
+        nsIEventTarget, nsIEventTarget_DispatchFlags, nsIRunnable, nsISerialEventTarget,
+        nsISupports, nsIThread,
+    },
     AtomicRefcnt, RefCounted, RefPtr, XpCom,
 };
 
@@ -131,12 +134,12 @@ pub unsafe fn dispatch_background_task_runnable(
     // This eventually calls the non-`already_AddRefed<nsIRunnable>` overload of
     // `nsIEventTarget::Dispatch` (see xpcom/threads/nsIEventTarget.idl#20-25),
     // which adds an owning reference and leaks if dispatch fails.
-    NS_DispatchBackgroundTask(runnable, options.flags()).to_result()
+    NS_DispatchBackgroundTask(runnable, options.bits()).to_result()
 }
 
 /// Options to control how task runnables are dispatched.
 #[derive(Copy, Clone, Debug, Eq, Hash, PartialEq)]
-pub struct DispatchOptions(u32);
+pub struct DispatchOptions(nsIEventTarget_DispatchFlags);
 
 impl Default for DispatchOptions {
     #[inline]
@@ -158,7 +161,7 @@ impl DispatchOptions {
     /// dedicated thread pool, leaving the main pool free for CPU-bound tasks.
     #[inline]
     pub fn may_block(self, may_block: bool) -> DispatchOptions {
-        const FLAG: u32 = nsIEventTarget::DISPATCH_EVENT_MAY_BLOCK;
+        const FLAG: nsIEventTarget_DispatchFlags = nsIEventTarget::DISPATCH_EVENT_MAY_BLOCK;
         if may_block {
             DispatchOptions(self.flags() | FLAG)
         } else {
@@ -176,7 +179,7 @@ impl DispatchOptions {
     /// event target when the event is about to finish.
     #[inline]
     pub unsafe fn at_end(self, may_block: bool) -> DispatchOptions {
-        const FLAG: u32 = nsIEventTarget::DISPATCH_AT_END;
+        const FLAG: nsIEventTarget_DispatchFlags = nsIEventTarget::DISPATCH_AT_END;
         if may_block {
             DispatchOptions(self.flags() | FLAG)
         } else {
@@ -194,7 +197,7 @@ impl DispatchOptions {
     /// See the comment on DISPATCH_FALLIBLE in nsIEventTarget.idl for details.
     #[inline]
     pub fn fallible(self, fallible: bool) -> DispatchOptions {
-        const FLAG: u32 = nsIEventTarget::DISPATCH_FALLIBLE;
+        const FLAG: nsIEventTarget_DispatchFlags = nsIEventTarget::DISPATCH_FALLIBLE;
         if fallible {
             DispatchOptions(self.flags() | FLAG)
         } else {
@@ -204,8 +207,13 @@ impl DispatchOptions {
 
     /// Returns the set of bitflags to pass to `DispatchFromScript`.
     #[inline]
-    fn flags(self) -> u32 {
+    fn flags(self) -> nsIEventTarget_DispatchFlags {
         self.0
+    }
+
+    #[inline]
+    fn bits(self) -> u32 {
+        self.flags().bits()
     }
 }
 

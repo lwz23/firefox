@@ -129,3 +129,36 @@ pub unsafe extern "C" fn Rust_GetMultipleInterfaces(
         .unwrap()
         .forget(&mut *observer);
 }
+
+#[no_mangle]
+pub extern "C" fn Rust_TestCEnumBindings() -> bool {
+    let mode: interfaces::nsIConsoleService_OutputMode = interfaces::nsIConsoleService::OutputToLog;
+    if mode.bits() != 1 {
+        return false;
+    }
+    if u8::from(mode) != 1 {
+        return false;
+    }
+    if interfaces::nsIConsoleService_OutputMode::from_bits(1)
+        != interfaces::nsIConsoleService::OutputToLog
+    {
+        return false;
+    }
+
+    let flags: interfaces::nsIEventTarget_DispatchFlags =
+        interfaces::nsIEventTarget::DISPATCH_EVENT_MAY_BLOCK
+            | interfaces::nsIEventTarget::DISPATCH_FALLIBLE;
+    let expected_bits = interfaces::nsIEventTarget::DISPATCH_EVENT_MAY_BLOCK.bits()
+        | interfaces::nsIEventTarget::DISPATCH_FALLIBLE.bits();
+    if flags.bits() != expected_bits {
+        return false;
+    }
+    if u32::from(flags) != expected_bits {
+        return false;
+    }
+    if interfaces::nsIEventTarget_DispatchFlags::from_bits(expected_bits) != flags {
+        return false;
+    }
+
+    true
+}

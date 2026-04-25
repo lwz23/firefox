@@ -30,8 +30,9 @@ use nserror::{
 use nsstring::{nsACString, nsAString, nsCStr, nsCString, nsString};
 use thin_vec::ThinVec;
 use xpcom::interfaces::{
-    nsIDataStorage, nsIDataStorageItem, nsIFile, nsIHandleReportCallback, nsIMemoryReporter,
-    nsIMemoryReporterManager, nsIObserverService, nsIProperties, nsISerialEventTarget, nsISupports,
+    nsIDataStorage, nsIDataStorageItem, nsIDataStorage_DataType, nsIFile, nsIHandleReportCallback,
+    nsIMemoryReporter, nsIMemoryReporterManager, nsIObserverService, nsIProperties,
+    nsISerialEventTarget, nsISupports,
 };
 use xpcom::{xpcom_method, RefPtr, XpCom};
 
@@ -53,8 +54,8 @@ enum DataType {
     Temporary,
 }
 
-impl From<u8> for DataType {
-    fn from(value: u8) -> Self {
+impl From<nsIDataStorage_DataType> for DataType {
+    fn from(value: nsIDataStorage_DataType) -> Self {
         match value {
             nsIDataStorage::Persistent => DataType::Persistent,
             nsIDataStorage::Private => DataType::Private,
@@ -64,7 +65,7 @@ impl From<u8> for DataType {
     }
 }
 
-impl From<DataType> for u8 {
+impl From<DataType> for nsIDataStorage_DataType {
     fn from(value: DataType) -> Self {
         match value {
             DataType::Persistent => nsIDataStorage::Persistent,
@@ -721,7 +722,7 @@ impl DataStorageInner {
 struct DataStorageItem {
     key: nsCString,
     value: nsCString,
-    type_: u8,
+    type_: nsIDataStorage_DataType,
 }
 
 impl DataStorageItem {
@@ -735,8 +736,8 @@ impl DataStorageItem {
         Ok(self.value.clone())
     }
 
-    xpcom_method!(get_type => GetType() -> u8);
-    fn get_type(&self) -> Result<u8, nsresult> {
+    xpcom_method!(get_type => GetType() -> nsIDataStorage_DataType);
+    fn get_type(&self) -> Result<nsIDataStorage_DataType, nsresult> {
         Ok(self.type_)
     }
 }
@@ -754,8 +755,8 @@ struct DataStorage {
 }
 
 impl DataStorage {
-    xpcom_method!(get => Get(key: *const nsACString, type_: u8) -> nsACString);
-    fn get(&self, key: &nsACString, type_: u8) -> Result<nsCString, nsresult> {
+    xpcom_method!(get => Get(key: *const nsACString, type_: nsIDataStorage_DataType) -> nsACString);
+    fn get(&self, key: &nsACString, type_: nsIDataStorage_DataType) -> Result<nsCString, nsresult> {
         self.wait_for_ready()?;
         let mut storage = self.data.lock().unwrap();
         storage
@@ -763,8 +764,13 @@ impl DataStorage {
             .map(|data| nsCString::from(data))
     }
 
-    xpcom_method!(put => Put(key: *const nsACString, value: *const nsACString, type_: u8));
-    fn put(&self, key: &nsACString, value: &nsACString, type_: u8) -> Result<(), nsresult> {
+    xpcom_method!(put => Put(key: *const nsACString, value: *const nsACString, type_: nsIDataStorage_DataType));
+    fn put(
+        &self,
+        key: &nsACString,
+        value: &nsACString,
+        type_: nsIDataStorage_DataType,
+    ) -> Result<(), nsresult> {
         self.wait_for_ready()?;
         let mut storage = self.data.lock().unwrap();
         storage.put(
@@ -774,8 +780,8 @@ impl DataStorage {
         )
     }
 
-    xpcom_method!(remove => Remove(key: *const nsACString, type_: u8));
-    fn remove(&self, key: &nsACString, type_: u8) -> Result<(), nsresult> {
+    xpcom_method!(remove => Remove(key: *const nsACString, type_: nsIDataStorage_DataType));
+    fn remove(&self, key: &nsACString, type_: nsIDataStorage_DataType) -> Result<(), nsresult> {
         self.wait_for_ready()?;
         let mut storage = self.data.lock().unwrap();
         storage.remove(&Vec::from(key.as_ref()), type_.into())?;
